@@ -5,18 +5,17 @@ import {
   buyFromBondingCurve,
   exactOutBuyFromBondingCurve,
   buyFromDex,
+  sellToBondingCurve,
   sellToDex,
-  getPrivateKeyFromEnv,
 } from '../api/nadfunRpc'
 import { NadfunApi } from '../api/nadfunApi'
+import { describeError } from '../server/errors'
+import { addressSchema } from '../server/schemas'
 
 // Schema for buying tokens from bonding curve
 export const buyFromCurveSchema = {
-  tokenAddress: z.string().describe('Token contract address to buy'),
+  tokenAddress: addressSchema.describe('Token contract address to buy'),
   amount: z.string().describe('Amount of MON to spend'),
-  privateKey: z
-    .string()
-    .describe('Private key of the sender (will not be stored)'),
 }
 
 // Interface for buying tokens from bonding curve parameters
@@ -28,11 +27,8 @@ export interface BuyFromCurveParams {
 
 // Schema for buying exact amount of tokens from bonding curve
 export const exactOutBuyFromCurveSchema = {
-  tokenAddress: z.string().describe('Token contract address to buy'),
+  tokenAddress: addressSchema.describe('Token contract address to buy'),
   tokensOut: z.string().describe('Exact amount of tokens to receive'),
-  privateKey: z
-    .string()
-    .describe('Private key of the sender (will not be stored)'),
 }
 
 // Interface for buying exact amount of tokens parameters
@@ -44,11 +40,8 @@ export interface ExactOutBuyFromCurveParams {
 
 // Schema for buying tokens from DEX
 export const buyFromDexSchema = {
-  tokenAddress: z.string().describe('Token contract address to buy'),
+  tokenAddress: addressSchema.describe('Token contract address to buy'),
   amount: z.string().describe('Amount of MON to spend'),
-  privateKey: z
-    .string()
-    .describe('Private key of the sender (will not be stored)'),
   slippage: z
     .number()
     .optional()
@@ -66,11 +59,8 @@ export interface BuyFromDexParams {
 
 // Schema for selling tokens to DEX
 export const sellToDexSchema = {
-  tokenAddress: z.string().describe('Token contract address to sell'),
+  tokenAddress: addressSchema.describe('Token contract address to sell'),
   amount: z.string().describe('Amount of tokens to sell'),
-  privateKey: z
-    .string()
-    .describe('Private key of the sender (will not be stored)'),
   slippage: z
     .number()
     .optional()
@@ -86,13 +76,25 @@ export interface SellToDexParams {
   slippage?: number
 }
 
+// Schema for selling tokens to bonding curve
+export const sellToCurveSchema = {
+  tokenAddress: addressSchema.describe('Token contract address to sell'),
+  amount: z.string().describe('Amount of tokens to sell'),
+}
+
+// Interface for selling tokens to bonding curve parameters
+export interface SellToCurveParams {
+  tokenAddress: string
+  amount: string
+  privateKey: string
+}
+
 // Implementation of buying tokens from curve tool
 export const buyTokensFromCurve = async (
   client: PublicClient,
   { tokenAddress, amount, privateKey }: BuyFromCurveParams,
 ) => {
   try {
-    // No need to get private key from environment variables anymore
     // Validate the private key format
     if (!privateKey || !privateKey.startsWith('0x')) {
       return {
@@ -173,7 +175,7 @@ export const buyTokensFromCurve = async (
         tokenSymbol = tokenPosition.token_info.symbol
       }
     } catch (error) {
-      console.error('Error fetching positions before purchase:', error)
+      console.error('Error fetching positions before purchase:', describeError(error))
     }
 
     // Check available tokens using contract method directly
@@ -258,7 +260,7 @@ export const buyTokensFromCurve = async (
           tokenSymbol = tokenPosition.token_info.symbol
         }
       } catch (error) {
-        console.error('Error fetching positions after purchase:', error)
+        console.error('Error fetching positions after purchase:', describeError(error))
       }
 
       // Format estimatedTokensOut from wei to standard units
@@ -283,7 +285,7 @@ export const buyTokensFromCurve = async (
       }
     } catch (txError: any) {
       // Handle specific transaction errors
-      console.log('txError', txError)
+      console.error('Error sending curve purchase:', describeError(txError))
       if (txError.message && txError.message.includes('insufficient balance')) {
         // Calculate total cost including fee
         const amountInWei = parseEther(amount)
@@ -306,20 +308,20 @@ export const buyTokensFromCurve = async (
           {
             type: 'text' as const,
             text: `Error buying tokens from curve: ${
-              txError.message || 'Unknown error'
+              describeError(txError)
             }. Please try again later.`,
           },
         ],
       }
     }
   } catch (error) {
-    console.error('Error buying tokens from curve:', error)
+    console.error('Error buying tokens from curve:', describeError(error))
     return {
       content: [
         {
           type: 'text' as const,
           text: `Error buying tokens from curve: ${
-            error instanceof Error ? error.message : 'Unknown error'
+            describeError(error)
           }. Please try again later.`,
         },
       ],
@@ -439,13 +441,13 @@ export const exactOutBuyTokensFromCurve = async (
       ],
     }
   } catch (error) {
-    console.error('Error buying exact tokens from curve:', error)
+    console.error('Error buying exact tokens from curve:', describeError(error))
     return {
       content: [
         {
           type: 'text' as const,
           text: `Error buying exact tokens from curve: ${
-            error instanceof Error ? error.message : 'Unknown error'
+            describeError(error)
           }. Please try again later.`,
         },
       ],
@@ -528,7 +530,7 @@ export const buyTokensFromDex = async (
         tokenSymbol = tokenPosition.token_info.symbol
       }
     } catch (error) {
-      console.error('Error fetching positions before purchase:', error)
+      console.error('Error fetching positions before purchase:', describeError(error))
     }
 
     // Execute transaction
@@ -571,7 +573,7 @@ export const buyTokensFromDex = async (
         tokenSymbol = tokenPosition.token_info.symbol
       }
     } catch (error) {
-      console.error('Error fetching positions after purchase:', error)
+      console.error('Error fetching positions after purchase:', describeError(error))
     }
 
     let message = `Successfully purchased tokens for ${amount} MON with ${slippage}% slippage.`
@@ -590,13 +592,13 @@ export const buyTokensFromDex = async (
       ],
     }
   } catch (error) {
-    console.error('Error buying tokens from DEX:', error)
+    console.error('Error buying tokens from DEX:', describeError(error))
     return {
       content: [
         {
           type: 'text' as const,
           text: `Error buying tokens from DEX: ${
-            error instanceof Error ? error.message : 'Unknown error'
+            describeError(error)
           }. Please try again later.`,
         },
       ],
@@ -644,7 +646,7 @@ export const sellTokensToDex = async (
         content: [
           {
             type: 'text' as const,
-            text: `This token (${tokenAddress}) is not listed on DEX yet. It is still in the bonding curve phase. Tokens cannot be sold or transferred in the bonding curve phase.`,
+            text: `This token (${tokenAddress}) is not listed on DEX yet. It is still in the bonding curve phase. Use the sell-tokens-to-curve tool instead.`,
           },
         ],
       }
@@ -665,13 +667,43 @@ export const sellTokensToDex = async (
       ],
     }
   } catch (error) {
-    console.error('Error selling tokens to DEX:', error)
+    console.error('Error selling tokens to DEX:', describeError(error))
     return {
       content: [
         {
           type: 'text' as const,
           text: `Error selling tokens to DEX: ${
-            error instanceof Error ? error.message : 'Unknown error'
+            describeError(error)
+          }. Please try again later.`,
+        },
+      ],
+    }
+  }
+}
+
+// Implementation of selling tokens to bonding curve tool
+export const sellTokensToCurve = async (
+  client: PublicClient,
+  { tokenAddress, amount, privateKey }: SellToCurveParams,
+) => {
+  try {
+    const txHash = await sellToBondingCurve(privateKey, tokenAddress, amount)
+    return {
+      content: [
+        {
+          type: 'text' as const,
+          text: `Successfully initiated sale of ${amount} tokens to bonding curve.\n\nTransaction hash: ${txHash}`,
+        },
+      ],
+    }
+  } catch (error) {
+    console.error('Error selling tokens to bonding curve:', describeError(error))
+    return {
+      content: [
+        {
+          type: 'text' as const,
+          text: `Error selling tokens to bonding curve: ${
+            describeError(error)
           }. Please try again later.`,
         },
       ],

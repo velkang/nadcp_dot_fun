@@ -8,15 +8,11 @@ import {
 import { privateKeyToAccount } from 'viem/accounts'
 import { parseEther } from 'viem/utils'
 import { monadTestnet } from 'viem/chains'
-import * as dotenv from 'dotenv'
 // Import local contract ABIs
 import BondingCurveAbi from '../abi/IBondingCurve.json'
 import BondingCurveRouterAbi from '../abi/IBondingCurveRouter.json'
 import DexRouterAbi from '../abi/IDexRouter.json'
 import TokenAbi from '../abi/IToken.json'
-
-// Load environment variables
-dotenv.config()
 
 export const CONTRACT_ADDRESSES = {
   BONDING_CURVE: '0x52D34d8536350Cd997bCBD0b9E9d722452f341F5',
@@ -492,16 +488,4 @@ export async function sellToBondingCurve(
   })
 
   return txHash
-}
-
-/**
- * Gets the private key from environment variables
- * @returns Private key from environment or throw error if not found
- */
-export function getPrivateKeyFromEnv(): string {
-  const privateKey = process.env.PRIVATE_KEY
-  if (!privateKey) {
-    throw new Error('PRIVATE_KEY not found in environment variables')
-  }
-  return privateKey
 }

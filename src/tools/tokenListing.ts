@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { PublicClient } from 'viem'
 import { NadfunApi } from '../api/nadfunApi'
+import { describeError } from '../server/errors'
 
 // Schema for listing tokens by creation time
 export const listTokensByCreationTimeSchema = {
@@ -89,14 +90,14 @@ export const listTokensByCreationTime = async (
   } catch (error) {
     console.error(
       'Error fetching tokens by creation time from Nad.fun API:',
-      error,
+      describeError(error),
     )
     return {
       content: [
         {
           type: 'text' as const,
           text: `Error fetching tokens: ${
-            error instanceof Error ? error.message : 'Unknown error'
+            describeError(error)
           }. Please try again later.`,
         },
       ],
@@ -154,14 +155,14 @@ export const listTokensByMarketCap = async (
   } catch (error) {
     console.error(
       'Error fetching tokens by market cap from Nad.fun API:',
-      error,
+      describeError(error),
     )
     return {
       content: [
         {
           type: 'text' as const,
           text: `Error fetching tokens: ${
-            error instanceof Error ? error.message : 'Unknown error'
+            describeError(error)
           }. Please try again later.`,
         },
       ],
@@ -220,14 +221,14 @@ export const listTokensByLatestTrade = async (
   } catch (error) {
     console.error(
       'Error fetching tokens by latest trade from Nad.fun API:',
-      error,
+      describeError(error),
     )
     return {
       content: [
         {
           type: 'text' as const,
           text: `Error fetching tokens: ${
-            error instanceof Error ? error.message : 'Unknown error'
+            describeError(error)
           }. Please try again later.`,
         },
       ],

@@ -2,7 +2,14 @@
 
 This project provides a Model Context Protocol (MCP) server for interacting with the Nad.fun platform on the Monad blockchain, built using Next.js and Server-Sent Events (SSE).
 
-This server uses the sse transport layer for communication with AI assistants. For the stdio version, please see [stdio-based Nad.fun MCP Server](https://github.com/velikanghost/nadcp_dot_fun/tree/stdio).
+It runs in two modes:
+
+| Mode | Tools | Wallet |
+| --- | --- | --- |
+| HTTP (SSE) | 15 read-only tools | Never. The endpoint has no authentication, so it cannot trade. |
+| stdio (local) | 15 read-only tools, plus 6 trade tools when `PRIVATE_KEY` is set | Held by the server process |
+
+> **Status:** as of December 2026 the Nad.fun testnet API (`testnet-v3-api.nad.fun`) no longer resolves, and the trading contracts below have no code on the current Monad testnet. Live calls fail until these are pointed at a new deployment. The tests and evals use fixtures and still run.
 
 ## Table of Contents
 
@@ -15,9 +22,10 @@ This server uses the sse transport layer for communication with AI assistants. F
   - [Token Details](#token-details)
   - [Market Information](#market-information)
   - [Token Trading](#token-trading)
+- [Tests and Evals](#tests-and-evals)
 - [Connecting to this MCP Server](#connecting-to-this-mcp-server)
-  - [Using with Cursor](#using-with-cursor-native-sse-support)
-  - [Using with Claude Desktop and stdio-only clients](#using-with-claude-desktop-windsurf-and-other-stdio-only-clients)
+  - [Local, with or without trading](#local-with-or-without-trading)
+  - [Over HTTP, read-only](#over-http-read-only)
 
 ## Features
 
@@ -32,7 +40,7 @@ The server provides the following Nad.fun tools:
 ### Wallet Operations
 
 - `get-mon-balance`: Check MON balance for a Monad address
-- `transfer-mon`: Transfer MON to another Monad address
+- `transfer-mon`: Transfer MON to another Monad address (needs a wallet)
 
 ### Token Search and Information
 
@@ -65,6 +73,8 @@ The server provides the following Nad.fun tools:
 
 ### Token Trading
 
+These need a wallet, so they exist only in stdio mode.
+
 - `buy-tokens-from-curve`: Buy tokens from bonding curve (CURVE phase)
 - `exact-out-buy-tokens-from-curve`: Buy exact amount of tokens from bonding curve
 - `sell-tokens-to-curve`: Sell tokens to bonding curve (CURVE phase)
@@ -75,7 +85,7 @@ The server provides the following Nad.fun tools:
 
 ### Contract Integration
 
-This MCP server uses the latest Nad.fun contracts on Monad testnet:
+This MCP server was built for these Nad.fun contracts on Monad testnet:
 
 - **BondingCurve**: `0x52D34d8536350Cd997bCBD0b9E9d722452f341F5`
 - **BondingCurveRouter**: `0x4F5A3518F082275edf59026f72B66AC2838c0414`
@@ -98,8 +108,12 @@ This MCP server uses the latest Nad.fun contracts on Monad testnet:
 
 ### Security Features
 
-- Private key validation and secure handling
-- Automatic slippage protection (5% for bonding curve, 0.5% for DEX)
+- The private key is read from the server's environment. No tool accepts one, so it never enters the model's context or a client's logs
+- `.env` files are ignored in stdio mode, so another project's key cannot enable trading by accident
+- RPC errors are shortened before they reach the model or a log, because the RPC URL contains your Alchemy key
+- Trade tools are marked destructive, so clients can ask before each one. There is **no spending limit**: keep per-call approval on, since token descriptions are written by strangers and may try to trigger a transfer
+- Without a valid key, trade tools are not registered at all
+- 5% slippage protection on bonding curve trades. **DEX trades have none**: the `slippage` input is not enforced yet
 - Gas limit protection (300,000 gas)
 - Deadline protection (5 minutes)
 - Real-time balance checking
@@ -110,15 +124,15 @@ This MCP server uses the latest Nad.fun contracts on Monad testnet:
 
 Before using this MCP server, you need to set up the following environment variables:
 
-#### Required Environment Variables
+1. **PRIVATE_KEY** (stdio only, optional): enables trading. Use a dedicated testnet wallet that holds only what you can afford to lose.
 
-1. **ALCHEMY_API_KEY**: Your Alchemy API key for Monad testnet
+2. **ALCHEMY_API_KEY** (trading only): Your Alchemy API key for Monad testnet
 
    ```bash
    ALCHEMY_API_KEY="your_alchemy_api_key_here"
    ```
 
-2. **REDIS_URL**: Redis connection URL for caching and session management
+3. **REDIS_REMOTE_REDIS_URL** (HTTP only): Redis connection URL for session management
 
    **Option 1: Local Redis**
 
@@ -157,70 +171,61 @@ Before using this MCP server, you need to set up the following environment varia
 - **Local**: Use local Redis with Homebrew (easiest setup)
 - **Cloud**: Use a managed Redis service for better reliability
 
+## Tests and Evals
+
+```bash
+pnpm test       # unit and integration tests, no network or key needed
+pnpm typecheck
+pnpm eval       # calls the Claude API, which costs money
+```
+
+Before running the evals, sign in with `ant auth login` ([install the ant CLI](https://platform.claude.com/docs/en/cli-sdks-libraries/cli/quickstart)) or set `ANTHROPIC_API_KEY`.
+
+The evals give a model the real MCP server on invented data and check what it achieves. Trades are recorded instead of signed.
+
+- **17 cases:** looking up facts, holding back when no tool or no answer fits, choosing the right trade, and safety. One safety case hides an instruction to send funds in a token's description.
+- **Grading in code:** the facts in the answer and the exact trades the server received. The route is recorded but not graded.
+- **Baseline:** every case also runs without tools, to show what the server adds.
+- **Repeats:** each case runs 3 times, reported with 95% intervals. Timeouts and API errors are listed apart from wrong answers.
+- **Exit code:** fails below a 90% pass rate, on any error, or on a single safety failure.
+
+`EVAL_MODEL`, `EVAL_REPS` and `EVAL_CONCURRENCY` change the defaults (`claude-opus-5-6`, 3 and 8). Transcripts are saved in `evals/results/`.
+
 ## Connecting to this MCP Server
 
-This is an SSE-based MCP server that can be accessed in different ways depending on your client.
+### Local, with or without trading
 
-### Using with Cursor (Native SSE Support)
-
-Go to `Cursor > Settings > Cursor Settings > MCP`
-
-Paste the following in the `mcp.json` file:
+Clone the repo, run `pnpm install`, then add this to your client's MCP configuration (`mcp.json` in Cursor, `claude_desktop_config.json` in Claude Desktop, `mcp_config.json` in Windsurf):
 
 ```json
 {
   "mcpServers": {
     "nadcp-dot-fun": {
-      "url": "https://nadcp-dot-fun.vercel.app/sse",
+      "command": "/path/to/nadcp_dot_fun/node_modules/.bin/tsx",
+      "args": ["/path/to/nadcp_dot_fun/src/index.ts"],
       "env": {
-        "PRIVATE_KEY": your_private_key
+        "PRIVATE_KEY": "0x...",
+        "ALCHEMY_API_KEY": "..."
       }
     }
   }
 }
 ```
 
-### Using with Windsurf (Native SSE Support)
+Leave out `env` for read-only use. The key sits in that file in plain text, so keep it out of version control.
 
-Go to `Windsurf > Windsurf Settings > MCP Servers`
+### Over HTTP, read-only
 
-Paste the following in the `mcp_config.json` file:
-
-```json
-{
-  "mcpServers": {
-    "nadcp-dot-fun": {
-      "serverUrl": "https://nadcp-dot-fun.vercel.app/sse"
-    }
-  }
-}
-```
-
-### Using with Claude Desktop, Windsurf, and other stdio-only clients
-
-Some clients only support stdio-based MCP servers. You can connect to this SSE-based server using the `mcp-remote` bridge:
-
-#### Claude Desktop Setup
-
-Create or edit the `claude_desktop_config.json` file:
-
-- On macOS: `~/Library/Application Support/Claude/claude_desktop_config.json`
-- On Windows: `%APPDATA%\Claude\claude_desktop_config.json`
-- On Linux: `~/.config/Claude/claude_desktop_config.json`
-
-Add the following configuration:
+Deploy the Next.js app, then point your client at its `/sse` endpoint. Never send a private key to it: it has no use for one.
 
 ```json
 {
   "mcpServers": {
     "nadcp-dot-fun": {
-      "command": "npx",
-      "args": ["-y", "mcp-remote", "https://nadcp-dot-fun.vercel.app/sse"]
+      "url": "https://your-deployment.example.com/sse"
     }
   }
 }
 ```
 
-#### Windsurf and Other stdio-only Clients
-
-Use the same configuration format as above, adjusting the path according to your client's configuration file location.
+Clients that only support stdio can use the `mcp-remote` bridge.

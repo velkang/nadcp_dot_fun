@@ -78,8 +78,6 @@ export function initializeMcpApiHandler(
 
       // Handles messages originally received via /message
       const handleMessage = async (message: string) => {
-        console.log('Received message from Redis', message)
-        logInContext('log', 'Received message from Redis', message)
         const request = JSON.parse(message) as SerializedRequest
 
         // Make in IncomingMessage object because that is what the SDK expects.
@@ -113,12 +111,12 @@ export function initializeMcpApiHandler(
         if (status >= 200 && status < 300) {
           logInContext(
             'log',
-            `Request ${sessionId}:${request.requestId} succeeded: ${body}`,
+            `Request ${sessionId}:${request.requestId} succeeded`,
           )
         } else {
           logInContext(
             'error',
-            `Message for ${sessionId}:${request.requestId} failed with status ${status}: ${body}`,
+            `Message for ${sessionId}:${request.requestId} failed with status ${status}`,
           )
         }
       }
@@ -198,7 +196,6 @@ export function initializeMcpApiHandler(
         `requests:${sessionId}`,
         JSON.stringify(serializedRequest),
       )
-      console.log(`Published requests:${sessionId}`, serializedRequest)
 
       let timeout = setTimeout(async () => {
         await redis.unsubscribe(`responses:${sessionId}:${requestId}`)

@@ -2,6 +2,8 @@ import { z } from 'zod'
 import { PublicClient } from 'viem'
 import { getMarketTypeInfo, getMarketTypeComparison } from '../api/marketInfo'
 import { NadfunApi } from '../api/nadfunApi'
+import { describeError } from '../server/errors'
+import { addressSchema } from '../server/schemas'
 
 // Schema for getting market type information
 export const marketTypeInfoSchema = {
@@ -25,7 +27,7 @@ export interface MarketTypeComparisonParams {}
 
 // Schema for getting token market phase
 export const tokenMarketPhaseSchema = {
-  tokenAddress: z.string().describe('Token contract address to check'),
+  tokenAddress: addressSchema.describe('Token contract address to check'),
 }
 
 // Interface for token market phase parameters
@@ -50,13 +52,13 @@ export const getMarketTypeInfoTool = async (
       ],
     }
   } catch (error) {
-    console.error('Error getting market type info:', error)
+    console.error('Error getting market type info:', describeError(error))
     return {
       content: [
         {
           type: 'text' as const,
           text: `Error getting market type information: ${
-            error instanceof Error ? error.message : 'Unknown error'
+            describeError(error)
           }. Please try again later.`,
         },
       ],
@@ -81,13 +83,13 @@ export const getMarketTypeComparisonTool = async (
       ],
     }
   } catch (error) {
-    console.error('Error getting market type comparison:', error)
+    console.error('Error getting market type comparison:', describeError(error))
     return {
       content: [
         {
           type: 'text' as const,
           text: `Error getting market type comparison: ${
-            error instanceof Error ? error.message : 'Unknown error'
+            describeError(error)
           }. Please try again later.`,
         },
       ],
@@ -184,13 +186,13 @@ Please check with Nad.fun support for more information about this market type.
       ],
     }
   } catch (error) {
-    console.error('Error getting token market phase:', error)
+    console.error('Error getting token market phase:', describeError(error))
     return {
       content: [
         {
           type: 'text' as const,
           text: `Error getting token market phase: ${
-            error instanceof Error ? error.message : 'Unknown error'
+            describeError(error)
           }. Please try again later.`,
         },
       ],

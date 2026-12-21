@@ -1,14 +1,12 @@
 import { z } from 'zod'
 import { PublicClient } from 'viem'
 import { NadfunApi } from '../api/nadfunApi'
+import { describeError } from '../server/errors'
+import { addressSchema } from '../server/schemas'
 
 // Schema for token chart
 export const tokenChartSchema = {
-  tokenAddress: z.string().describe('Token contract address'),
-  interval: z
-    .enum(['1m', '5m', '15m', '30m', '1h', '4h', '1d', '1w'])
-    .default('1h')
-    .describe('Chart interval'),
+  tokenAddress: addressSchema.describe('Token contract address'),
   baseTimestamp: z
     .number()
     .optional()
@@ -18,16 +16,12 @@ export const tokenChartSchema = {
 // Interface for token chart parameters
 export interface TokenChartParams {
   tokenAddress: string
-  resolution: number
-  from: number
-  to: number
-  countback: number
   baseTimestamp?: number
 }
 
 // Schema for token swap history
 export const tokenSwapHistorySchema = {
-  tokenAddress: z.string().describe('Token contract address'),
+  tokenAddress: addressSchema.describe('Token contract address'),
   page: z.number().optional().default(1).describe('Page number'),
   limit: z.number().optional().default(10).describe('Number of items per page'),
 }
@@ -41,7 +35,7 @@ export interface TokenSwapHistoryParams {
 
 // Schema for token market information
 export const tokenMarketSchema = {
-  tokenAddress: z.string().describe('Token contract address'),
+  tokenAddress: addressSchema.describe('Token contract address'),
 }
 
 // Interface for token market parameters
@@ -51,7 +45,7 @@ export interface TokenMarketParams {
 
 // Schema for token holders
 export const tokenHoldersSchema = {
-  tokenAddress: z.string().describe('Token contract address'),
+  tokenAddress: addressSchema.describe('Token contract address'),
   page: z.number().optional().default(1).describe('Page number'),
   limit: z.number().optional().default(10).describe('Number of items per page'),
 }
@@ -125,13 +119,13 @@ export const getTokenChart = async (
       ],
     }
   } catch (error) {
-    console.error('Error fetching token chart data from Nad.fun API:', error)
+    console.error('Error fetching token chart data from Nad.fun API:', describeError(error))
     return {
       content: [
         {
           type: 'text' as const,
           text: `Error fetching token chart data: ${
-            error instanceof Error ? error.message : 'Unknown error'
+            describeError(error)
           }. Please try again later.`,
         },
       ],
@@ -186,13 +180,13 @@ export const getTokenSwapHistory = async (
       ],
     }
   } catch (error) {
-    console.error('Error fetching token swap history from Nad.fun API:', error)
+    console.error('Error fetching token swap history from Nad.fun API:', describeError(error))
     return {
       content: [
         {
           type: 'text' as const,
           text: `Error fetching token swap history: ${
-            error instanceof Error ? error.message : 'Unknown error'
+            describeError(error)
           }. Please try again later.`,
         },
       ],
@@ -227,14 +221,14 @@ export const getTokenMarket = async (
   } catch (error) {
     console.error(
       'Error fetching token market information from Nad.fun API:',
-      error,
+      describeError(error),
     )
     return {
       content: [
         {
           type: 'text' as const,
           text: `Error fetching token market information: ${
-            error instanceof Error ? error.message : 'Unknown error'
+            describeError(error)
           }. Please try again later.`,
         },
       ],
@@ -281,13 +275,13 @@ export const getTokenHolders = async (
       ],
     }
   } catch (error) {
-    console.error('Error fetching token holders from Nad.fun API:', error)
+    console.error('Error fetching token holders from Nad.fun API:', describeError(error))
     return {
       content: [
         {
           type: 'text' as const,
           text: `Error fetching token holders: ${
-            error instanceof Error ? error.message : 'Unknown error'
+            describeError(error)
           }. Please try again later.`,
         },
       ],

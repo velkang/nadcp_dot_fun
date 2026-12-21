@@ -2,10 +2,12 @@ import { z } from 'zod'
 import { PublicClient } from 'viem'
 import { parseEther, formatEther } from 'viem/utils'
 import { NadfunApi } from '../api/nadfunApi'
+import { describeError } from '../server/errors'
+import { addressSchema } from '../server/schemas'
 
 // Schema for account positions
 export const accountPositionsSchema = {
-  accountAddress: z.string().describe('Account EOA address'),
+  accountAddress: addressSchema.describe('Account EOA address'),
   positionType: z
     .enum(['all', 'open', 'close'])
     .default('open')
@@ -24,14 +26,14 @@ export interface AccountPositionsParams {
 
 // Schema for account created tokens
 export const accountCreatedTokensSchema = {
-  accountAddress: z.string().describe('Account EOA address'),
+  accountAddress: addressSchema.describe('Account EOA address'),
   page: z.number().optional().default(1).describe('Page number'),
   limit: z.number().optional().default(10).describe('Number of items per page'),
 }
 
 // Schema for wallet balance
 export const walletBalanceSchema = {
-  accountAddress: z.string().describe('Account EOA address'),
+  accountAddress: addressSchema.describe('Account EOA address'),
 }
 
 // Interface for account created tokens parameters
@@ -61,7 +63,7 @@ export const getWalletBalance = async (
 
 // Schema for balance checking
 export const getMonBalanceSchema = {
-  accountAddress: z.string().describe('Account EOA address'),
+  accountAddress: addressSchema.describe('Account EOA address'),
 }
 
 // Interface for balance parameters
@@ -71,10 +73,7 @@ export interface MonBalanceParams {
 
 // Schema for MON transfer
 export const transferMonSchema = {
-  privateKey: z
-    .string()
-    .describe('Private key of the sender (will not be stored)'),
-  accountAddress: z.string().describe('Account address to receive MON'),
+  accountAddress: addressSchema.describe('Account address to receive MON'),
   amount: z.string().describe('Amount of MON to transfer'),
 }
 
@@ -104,7 +103,6 @@ export const getAccountPositions = async (
       limit,
     )
 
-    console.log(response)
     if (response.total_count === 0) {
       return {
         content: [
@@ -143,13 +141,13 @@ export const getAccountPositions = async (
       ],
     }
   } catch (error) {
-    console.error('Error fetching account positions from Nad.fun API:', error)
+    console.error('Error fetching account positions from Nad.fun API:', describeError(error))
     return {
       content: [
         {
           type: 'text' as const,
           text: `Error fetching account positions: ${
-            error instanceof Error ? error.message : 'Unknown error'
+            describeError(error)
           }. Please try again later.`,
         },
       ],
@@ -222,13 +220,13 @@ export const getAccountCreatedTokens = async (
       ],
     }
   } catch (error) {
-    console.error('Error fetching created tokens from Nad.fun API:', error)
+    console.error('Error fetching created tokens from Nad.fun API:', describeError(error))
     return {
       content: [
         {
           type: 'text' as const,
           text: `Error fetching created tokens: ${
-            error instanceof Error ? error.message : 'Unknown error'
+            describeError(error)
           }. Please try again later.`,
         },
       ],
@@ -262,7 +260,7 @@ export const getMonBalance = async (
         {
           type: 'text' as const,
           text: `Error checking MON balance: ${
-            error instanceof Error ? error.message : 'Unknown error'
+            describeError(error)
           }`,
         },
       ],
@@ -353,7 +351,7 @@ export const transferMon = async (
         {
           type: 'text' as const,
           text: `Error transferring MON: ${
-            error instanceof Error ? error.message : 'Unknown error'
+            describeError(error)
           }`,
         },
       ],

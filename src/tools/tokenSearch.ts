@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { PublicClient } from 'viem'
 import axios from 'axios'
+import { describeError } from '../server/errors'
 
 // Nad.fun API endpoint for fetching token data
 const NAD_FUN_API_URL = 'https://testnet-v3-api.nad.fun/search'
@@ -37,12 +38,20 @@ interface ApiResponse {
   }
 }
 
+// Schema for token search
+export const searchTokensSchema = {
+  query: z
+    .string()
+    .trim()
+    .regex(/[^.]/, 'Must contain more than dots').describe('Token name or symbol to search for'),
+}
+
 // Token search implementation
 export const searchTokens = async (client: PublicClient, keyword: string) => {
   try {
     // Fetch data from Nad.fun API
     const response = await axios.get<ApiResponse>(
-      NAD_FUN_API_URL + '/' + keyword,
+      `${NAD_FUN_API_URL}/${encodeURIComponent(keyword)}`,
     )
 
     if (response.data.tokens.total_count === 0) {
@@ -79,13 +88,13 @@ export const searchTokens = async (client: PublicClient, keyword: string) => {
       ],
     }
   } catch (error) {
-    console.error('Error fetching token data from Nad.fun API:', error)
+    console.error('Error fetching token data from Nad.fun API:', describeError(error))
     return {
       content: [
         {
           type: 'text' as const,
           text: `Error fetching token data: ${
-            error instanceof Error ? error.message : 'Unknown error'
+            describeError(error)
           }. Please try again later.`,
         },
       ],

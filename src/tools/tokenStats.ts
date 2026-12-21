@@ -1,6 +1,8 @@
 import { z } from 'zod'
 import { PublicClient } from 'viem'
 import axios from 'axios'
+import { describeError } from '../server/errors'
+import { addressSchema } from '../server/schemas'
 
 // Nad.fun API endpoints
 const NAD_FUN_API_BASE = 'https://testnet-v3-api.nad.fun'
@@ -9,7 +11,7 @@ const NAD_FUN_TOKEN_INFO = (tokenId: string) =>
 
 // Token stats schema
 export const tokenStatsSchema = {
-  tokenAddress: z.string().describe('Token name or contract address'),
+  tokenAddress: addressSchema.describe('Token contract address'),
 }
 
 // Define the interface for token stats parameters
@@ -143,13 +145,13 @@ export const getTokenStats = async (
       ],
     }
   } catch (error) {
-    console.error('Error fetching token stats from Nad.fun API:', error)
+    console.error('Error fetching token stats from Nad.fun API:', describeError(error))
     return {
       content: [
         {
           type: 'text' as const,
           text: `Error fetching token stats: ${
-            error instanceof Error ? error.message : 'Unknown error'
+            describeError(error)
           }. Please try again later.`,
         },
       ],
