@@ -18,7 +18,9 @@ export type Row =
       failures: string[]
       output: RunOutput
       stopReason: string | null
+      /** All input, including the cached part. */
       inputTokens: number
+      cachedTokens: number
       outputTokens: number
       durationMs: number
     })
@@ -80,9 +82,10 @@ export function summarize(rows: Row[]): { ok: boolean; text: string } {
     .reduce(
       (total, row) => ({
         input: total.input + row.inputTokens,
+        cached: total.cached + row.cachedTokens,
         output: total.output + row.outputTokens,
       }),
-      { input: 0, output: 0 },
+      { input: 0, cached: 0, output: 0 },
     )
 
   const text = [
@@ -94,7 +97,7 @@ export function summarize(rows: Row[]): { ok: boolean; text: string } {
       ),
     ),
     line('No tools (baseline)', rows.filter((row) => row.arm === 'no-tools')),
-    `Tokens: ${tokens.input} in, ${tokens.output} out`,
+    `Tokens: ${tokens.input} in (${tokens.cached} cached), ${tokens.output} out`,
     ...failed.map(
       (row) => `FAIL  ${row.caseId} #${row.rep}: ${row.failures.join('; ')}`,
     ),

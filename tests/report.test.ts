@@ -13,6 +13,7 @@ const row = (passed: boolean, category: Row['category'] = 'lookup'): Row => ({
   output: { answer: '', toolCalls: [], trades: [] },
   stopReason: 'end_turn',
   inputTokens: 10,
+  cachedTokens: 4,
   outputTokens: 5,
   durationMs: 1,
 })
@@ -30,6 +31,10 @@ const passes = (count: number) => Array.from({ length: count }, () => row(true))
 describe('summarize', () => {
   it('succeeds when everything passes', () => {
     expect(summarize(passes(10)).ok).toBe(true)
+  })
+
+  it('shows how much of the input was cached', () => {
+    expect(summarize(passes(2)).text).toContain('20 in (8 cached), 10 out')
   })
 
   it('tolerates one ordinary failure in ten', () => {

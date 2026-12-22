@@ -11,7 +11,8 @@
     "stdio": "tsx src/index.ts",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
-    "eval": "tsx evals/run.ts"
+    "eval": "tsx evals/run.ts",
+    "eval:kimi": "EVAL_PROVIDER=kimi tsx evals/run.ts"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.32.3",

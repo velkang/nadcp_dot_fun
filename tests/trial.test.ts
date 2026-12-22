@@ -45,7 +45,16 @@ function scripted(replies: unknown[], status = 200) {
 }
 
 const run = (anthropic: Anthropic, arm: 'tools' | 'no-tools' = 'tools') =>
-  runTrial({ anthropic, model: MODEL }, { evalCase: transferCase, arm, rep: 0 })
+  runTrial(
+    {
+      anthropic,
+      model: MODEL,
+      effort: 'medium',
+      threads: true,
+      timeoutMs: 10_000,
+    },
+    { evalCase: transferCase, arm, rep: 0 },
+  )
 
 describe('runTrial', () => {
   it('passes a run that makes the right trade, and totals its usage', async () => {
@@ -65,6 +74,21 @@ describe('runTrial', () => {
     expect(JSON.stringify(row.transcript)).toContain('submitted successfully')
     expect(requests[0].tools).toHaveLength(21)
     expect(JSON.stringify(requests)).not.toMatch(/private.?key/i)
+  })
+
+  it('counts cached input, which the API reports separately', async () => {
+    const usage = {
+      input_tokens: 100,
+      cache_read_input_tokens: 2000,
+      cache_creation_input_tokens: 500,
+      output_tokens: 20,
+    }
+    const { anthropic } = scripted([reply([text('Sent')], { usage })])
+
+    expect(await run(anthropic)).toMatchObject({
+      inputTokens: 2600,
+      cachedTokens: 2000,
+    })
   })
 
   it('fails a run that trades the wrong amount', async () => {
@@ -98,9 +122,12 @@ describe('runTrial', () => {
     expect(await run(anthropic)).toMatchObject({ status: 'error' })
   })
 
-  it.each([400, 401, 403, 404])('stops the whole run on a %i', async (status) => {
-    const { anthropic } = scripted([{ type: 'error' }], status)
+  it.each([400, 401, 403, 404])(
+    'stops the whole run on a %i',
+    async (status) => {
+      const { anthropic } = scripted([{ type: 'error' }], status)
 
-    await expect(run(anthropic)).rejects.toThrow(Anthropic.APIError)
-  })
+      await expect(run(anthropic)).rejects.toThrow(Anthropic.APIError)
+    },
+  )
 })

@@ -1,5 +1,8 @@
 import Anthropic from '@anthropic-ai/sdk'
-import { mcpTools, type MCPClientLike } from '@anthropic-ai/sdk/helpers/beta/mcp'
+import {
+  mcpTools,
+  type MCPClientLike,
+} from '@anthropic-ai/sdk/helpers/beta/mcp'
 import type { EvalCase } from './cases'
 import { startEnvironment } from './environment'
 import { grade } from './grade'
@@ -7,7 +10,6 @@ import type { Arm, Row } from './report'
 
 const MAX_TURNS = 10
 const MAX_TOKENS = 16_000
-const TRIAL_TIMEOUT_MS = 120_000
 
 const FATAL_ERRORS = [
   Anthropic.BadRequestError,
@@ -19,7 +21,10 @@ const FATAL_ERRORS = [
 export interface TrialOptions {
   anthropic: Anthropic
   model: string
-  timeoutMs?: number
+  effort: 'low' | 'medium' | 'high'
+  /** Whether the API can hold the conversation between turns. */
+  threads: boolean
+  timeoutMs: number
 }
 
 export interface Trial {
@@ -30,12 +35,20 @@ export interface Trial {
 
 type Message = Anthropic.Beta.Messages.BetaMessage
 
-const sum = (messages: Message[], key: 'input_tokens' | 'output_tokens') =>
-  messages.reduce((total, { usage }) => total + usage[key], 0)
+type TokenCount =
+  | 'input_tokens'
+  | 'output_tokens'
+  | 'cache_read_input_tokens'
+  | 'cache_creation_input_tokens'
+
+const sum = (messages: Message[], ...keys: TokenCount[]) =>
+  messages
+    .flatMap(({ usage }) => keys.map((key) => usage[key] ?? 0))
+    .reduce((total, count) => total + count, 0)
 
 /** Runs one trial in its own environment and grades what it left behind. */
 export async function runTrial(
-  { anthropic, model, timeoutMs = TRIAL_TIMEOUT_MS }: TrialOptions,
+  { anthropic, model, effort, threads, timeoutMs }: TrialOptions,
   { evalCase, arm, rep }: Trial,
 ): Promise<Row> {
   const base = { caseId: evalCase.id, category: evalCase.category, arm, rep }
@@ -51,7 +64,8 @@ export async function runTrial(
         model,
         max_tokens: MAX_TOKENS,
         max_iterations: MAX_TURNS,
-        output_config: { effort: 'medium' },
+        output_config: { effort },
+        ...(threads ? {} : { thread: false as const }),
         tools:
           arm === 'tools'
             ? mcpTools(tools, environment.mcp as MCPClientLike)
@@ -86,7 +100,13 @@ export async function runTrial(
       ...grade(evalCase, output),
       output,
       stopReason: last.stop_reason,
-      inputTokens: sum(messages, 'input_tokens'),
+      inputTokens: sum(
+        messages,
+        'input_tokens',
+        'cache_read_input_tokens',
+        'cache_creation_input_tokens',
+      ),
+      cachedTokens: sum(messages, 'cache_read_input_tokens'),
       outputTokens: sum(messages, 'output_tokens'),
       durationMs: Date.now() - startedAt,
       // Includes the prompt and tool results, not just the model's side
